@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Grup Chat AI</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b141a; color: #e9edef; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  /* ---------- header ---------- */
+  header { background: #1f2c34; padding: 8px 10px; display: flex; align-items: center; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.4); z-index: 5; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; background: #00a884; }
+  .hgroup { flex: 1; min-width: 0; }
+  .hgroup .gname { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hgroup .gsub { font-size: 12px; color: #8696a0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hbtn { background: none; border: none; color: #e9edef; font-size: 20px; padding: 6px; cursor: pointer; }
+  /* ---------- messages ---------- */
+  #msgs { flex: 1; overflow-y: auto; padding: 10px 8px 4px; background: #0b141a; }
+  .daynote, .sysnote { text-align: center; margin: 8px auto; max-width: 88%; background: #182229; color: #ffd279; font-size: 12px; padding: 5px 10px; border-radius: 8px; line-height: 1.45; }
+  .sysnote { color: #8696a0; }
+  .row { display: flex; margin: 2px 0; }
+  .row.me { justify-content: flex-end; }
+  .bubble { max-width: 80%; padding: 6px 8px 4px; border-radius: 8px; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,.35); cursor: pointer; }
+  .row.me .bubble { background: #005c4b; border-top-right-radius: 0; }
+  .row.other .bubble { background: #1f2c34; border-top-left-radius: 0; }
+  .sender { font-size: 12.5px; font-weight: 700; margin-bottom: 2px; }
+  .text { font-size: 14.5px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
+  .meta { font-size: 10.5px; color: #8696a0; text-align: right; margin-top: 2px; }
+  .edited { font-style: italic; }
+  .typing { display: inline-flex; gap: 3px; padding: 4px 2px; }
+  .typing span { width: 7px; height: 7px; border-radius: 50%; background: #8696a0; animation: bl 1s infinite; }
+  .typing span:nth-child(2) { animation-delay: .2s } .typing span:nth-child(3) { animation-delay: .4s }
+  @keyframes bl { 0%,80%,100% { opacity:.3 } 40% { opacity: 1 } }
+  /* ---------- composer ---------- */
+  #composer { display: flex; gap: 6px; padding: 6px; background: #0b141a; align-items: flex-end; }
+  #input { flex: 1; background: #1f2c34; border: none; border-radius: 22px; color: #e9edef; padding: 11px 14px; font-size: 15px; resize: none; max-height: 110px; outline: none; font-family: inherit; }
+  #send { width: 46px; height: 46px; border-radius: 50%; border: none; background: #00a884; color: #fff; font-size: 19px; flex: none; cursor: pointer; }
+  /* ---------- panels / modals ---------- */
+  .panel { position: fixed; inset: 0; background: #0b141a; z-index: 20; display: none; flex-direction: column; }
+  .panel.open { display: flex; }
+  .phead { background: #1f2c34; padding: 12px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+  .pbody { flex: 1; overflow-y: auto; padding: 12px; }
+  .member { display: flex; align-items: center; gap: 10px; padding: 10px 6px; border-bottom: 1px solid #1f2c34; cursor: pointer; }
+  .member .avatar { width: 44px; height: 44px; font-size: 22px; }
+  .member .mname { font-size: 15px; font-weight: 600; }
+  .member .mnote { font-size: 12px; color: #8696a0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55vw; }
+  .chip { margin-left: auto; font-size: 11px; padding: 3px 8px; border-radius: 10px; background: #182229; color: #8696a0; flex: none; }
+  .chip.on { background: #005c4b; color: #7ee2b8; }
+  .bigbtn { display: block; width: 100%; background: #00a884; color: #fff; border: none; border-radius: 8px; padding: 12px; font-size: 15px; font-weight: 600; margin: 14px 0 8px; cursor: pointer; }
+  .ghostbtn { display: block; width: 100%; background: #1f2c34; color: #e9edef; border: none; border-radius: 8px; padding: 12px; font-size: 14px; margin: 8px 0; cursor: pointer; }
+  .dangerbtn { display: block; width: 100%; background: none; color: #ef5350; border: 1px solid #5b2323; border-radius: 8px; padding: 11px; font-size: 14px; margin: 14px 0 8px; cursor: pointer; }
+  label { display: block; font-size: 12.5px; color: #8696a0; margin: 12px 0 4px; }
+  input[type=text], input[type=password], input[type=url], textarea, select { width: 100%; background: #1f2c34; border: 1px solid #2a3942; border-radius: 8px; color: #e9edef; padding: 10px; font-size: 14.5px; outline: none; font-family: inherit; }
+  textarea { min-height: 64px; resize: vertical; }
+  .hint { font-size: 11.5px; color: #8696a0; margin-top: 4px; line-height: 1.45; }
+  #testResult { margin-top: 10px; font-size: 13px; padding: 9px; border-radius: 8px; display: none; line-height: 1.45; }
+  #testResult.ok { display: block; background: #005c4b; color: #c9f5e3; }
+  #testResult.fail { display: block; background: #3d1f24; color: #ffb4ab; }
+  .colors { display: flex; gap: 8px; margin-top: 4px; }
+  .cdot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .cdot.sel { border-color: #fff; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 30; display: none; align-items: flex-end; }
+  .sheet.open { display: flex; }
+  .sheetbox { background: #1f2c34; width: 100%; border-radius: 14px 14px 0 0; padding: 8px; }
+  .sheetbox button { display: block; width: 100%; background: none; border: none; color: #e9edef; text-align: left; padding: 13px 12px; font-size: 15px; cursor: pointer; }
+  .menu { position: fixed; top: 52px; right: 8px; background: #233138; border-radius: 8px; z-index: 25; display: none; box-shadow: 0 4px 16px rgba(0,0,0,.5); min-width: 230px; }
+  .menu.open { display: block; }
+  .menu button { display: block; width: 100%; background: none; border: none; color: #e9edef; text-align: left; padding: 12px 14px; font-size: 14.5px; cursor: pointer; }
+  .switchrow { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 14.5px; color: #e9edef; }
+</style>
+</head>
+<body>
+<header>
+  <div class="avatar">💬</div>
+  <div class="hgroup">
+    <div class="gname" id="gname">Grup AI</div>
+    <div class="gsub" id="gsub"></div>
+  </div>
+  <button class="hbtn" id="btnMembers" title="Anggota">👥</button>
+  <button class="hbtn" id="btnMenu" title="Menu">⋮</button>
+</header>
+
+<div id="msgs"></div>
+
+<div id="composer">
+  <textarea id="input" rows="1" placeholder="Ketik pesan"></textarea>
+  <button id="send">➤</button>
+</div>
+
+<div class="menu" id="menu">
+  <button id="mRename">✏️ Ganti nama grup</button>
+  <div class="switchrow"><span>Balasan antar-AI</span><input type="checkbox" id="followToggle"></div>
+  <button id="mClear">🗑️ Hapus semua chat</button>
+</div>
+
+<!-- members panel -->
+<div class="panel" id="membersPanel">
+  <div class="phead"><button class="hbtn" data-close>←</button> Anggota grup</div>
+  <div class="pbody">
+    <div id="memberList"></div>
+    <button class="bigbtn" id="btnAddMember">+ Tambah anggota AI</button>
+    <p class="hint">Anggota AI hanya bisa membalas lewat API-nya sendiri (endpoint kompatibel OpenAI). Anggota yang belum terhubung tidak akan membalas — akan muncul catatan jujur di chat.</p>
+  </div>
+</div>
+
+<!-- member form panel -->
+<div class="panel" id="formPanel">
+  <div class="phead"><button class="hbtn" data-close>←</button> <span id="formTitle">Anggota</span></div>
+  <div class="pbody">
+    <label>Nama</label>
+    <input type="text" id="fName" placeholder="cth. Cuebro">
+    <label>Emoji avatar</label>
+    <input type="text" id="fEmoji" maxlength="4" placeholder="🤖">
+    <label>Warna nama</label>
+    <div class="colors" id="fColors"></div>
+    <label>Catatan kepribadian / system prompt</label>
+    <textarea id="fNote" placeholder="cth. Reviewer independen yang skeptis dan selalu minta bukti."></textarea>
+    <label>Base URL API (kompatibel OpenAI)</label>
+    <input type="url" id="fBase" placeholder="https://openrouter.ai/api/v1">
+    <p class="hint">Aplikasi memanggil {Base URL}/chat/completions. Contoh: https://openrouter.ai/api/v1 atau http://127.0.0.1:8900/v1 untuk API lokal di HP ini.</p>
+    <label>Nama model</label>
+    <input type="text" id="fModel" placeholder="cth. openai/gpt-4o-mini">
+    <label>API key</label>
+    <input type="password" id="fKey" placeholder="tempel API key di sini" autocomplete="off">
+    <p class="hint" id="keyHint">Key tersimpan aman di penyimpanan privat aplikasi di HP ini — tidak pernah ditampilkan lagi dan tidak dikirim ke mana pun selain endpoint di atas.</p>
+    <div id="testResult"></div>
+    <button class="bigbtn" id="btnTest">Simpan &amp; Tes Koneksi</button>
+    <button class="ghostbtn" id="btnSave">Simpan</button>
+    <button class="dangerbtn" id="btnDeleteMember" style="display:none">Hapus anggota ini</button>
+  </div>
+</div>
+
+<!-- message action sheet -->
+<div class="sheet" id="sheet">
+  <div class="sheetbox">
+    <button id="sEdit">✏️ Edit pesan</button>
+    <button id="sDelete">🗑️ Hapus pesan</button>
+    <button id="sCancel">Batal</button>
+  </div>
+</div>
+
+<!-- generic prompt modal -->
+<div class="sheet" id="promptSheet">
+  <div class="sheetbox" style="padding:16px">
+    <div id="promptTitle" style="font-size:15px;font-weight:600;margin-bottom:10px"></div>
+    <textarea id="promptInput" rows="3"></textarea>
+    <button class="bigbtn" id="promptOk">Simpan</button>
+    <button class="ghostbtn" id="promptCancel">Batal</button>
+  </div>
+</div>
+<script>
+"use strict";
+const B = window.AndroidBridge;
+const $ = id => document.getElementById(id);
+const COLORS = ["#53bdeb","#ffa726","#ef5350","#ab7df8","#7ee2b8","#ffd279","#f48fb1","#00a884"];
+
+let state = JSON.parse(B.getState());
+let editMemberId = null;      // member being edited in form (null = new)
+let formColor = COLORS[0];
+let activeMsgId = null;
+let reqSeq = 0;
+const pending = {};           // requestId -> memberId
+const noted = new Set();      // dedupe "belum terhubung" notes per config fingerprint
+let round = null;             // {pending:0, followUps:0, lastReplier:null}
+
+function save() {
+  const copy = JSON.parse(JSON.stringify(state));
+  copy.members.forEach(m => {
+    if (m._newKey !== undefined) { m.apiKey = m._newKey === "" ? "__CLEAR__" : m._newKey; delete m._newKey; }
+    else if (m._clearKey) { m.apiKey = "__CLEAR__"; delete m._clearKey; }
+    else m.apiKey = "__KEEP__";
+    delete m.apiKeySet;
+  });
+  B.saveState(JSON.stringify(copy));
+}
+function member(id) { return state.members.find(m => m.id === id); }
+function isConnected(m) { return m.type === "ai" && m.baseUrl && m.model && (m.apiKeySet || m._newKey); }
+function now() { return Date.now(); }
+function fmtTime(ts) { const d = new Date(ts); return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
+function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function addMsg(m) { state.messages.push(m); save(); renderMsgs(); }
+function sysNote(text) { addMsg({ id: "s" + now() + Math.floor(Math.random()*999), type: "system", text, ts: now() }); }
+
+function renderHeader() {
+  $("gname").textContent = state.groupName;
+  $("gsub").textContent = state.members.map(m => m.name).join(", ");
+  $("followToggle").checked = !!state.followUp;
+}
+function renderMsgs() {
+  const box = $("msgs"); box.innerHTML = "";
+  state.messages.forEach(m => {
+    if (m.type === "system") {
+      const d = document.createElement("div"); d.className = "sysnote"; d.textContent = m.text; box.appendChild(d); return;
+    }
+    const mem = member(m.sender) || { name: m.senderName || "?", emoji: "❔", color: "#8696a0" };
+    const row = document.createElement("div"); row.className = "row " + (m.sender === "leo" ? "me" : "other");
+    const b = document.createElement("div"); b.className = "bubble";
+    let html = "";
+    if (m.sender !== "leo") html += '<div class="sender" style="color:' + mem.color + '">' + esc(mem.emoji + " " + mem.name) + "</div>";
+    html += '<div class="text">' + esc(m.text) + "</div>";
+    html += '<div class="meta">' + (m.edited ? '<span class="edited">diedit </span>' : "") + fmtTime(m.ts) + (m.sender === "leo" ? " ✓✓" : "") + "</div>";
+    b.innerHTML = html;
+    b.addEventListener("click", () => { activeMsgId = m.id; $("sheet").classList.add("open"); });
+    row.appendChild(b); box.appendChild(row);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+function showTyping(memberId, on) {
+  const id = "typing-" + memberId;
+  const old = document.getElementById(id);
+  if (old) old.remove();
+  if (!on) return;
+  const mem = member(memberId);
+  const row = document.createElement("div"); row.className = "row other"; row.id = id;
+  row.innerHTML = '<div class="bubble"><div class="sender" style="color:' + mem.color + '">' + esc(mem.emoji + " " + mem.name) + '</div><div class="typing"><span></span><span></span><span></span></div></div>';
+  $("msgs").appendChild(row); $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+
+/* ---------------- chat engine (REAL API ONLY) ---------------- */
+function buildContext(m) {
+  const others = state.members.filter(x => x.id !== m.id).map(x => x.name).join(", ");
+  const sys = (m.note || "") + "\n\nKamu adalah anggota grup chat bernama \"" + state.groupName + "\". Anggota lain: " + others +
+    ". Balas singkat, natural, Bahasa Indonesia, seperti chat WhatsApp biasa. Tanggapi isi percakapan terakhir. Jangan mengarang bahwa kamu bisa melakukan hal di luar chat ini.";
+  const msgs = [{ role: "system", content: sys }];
+  state.messages.filter(x => x.type === "msg").slice(-20).forEach(x => {
+    if (x.sender === m.id) msgs.push({ role: "assistant", content: x.text });
+    else { const sm = member(x.sender); msgs.push({ role: "user", content: (sm ? sm.name : "Leo") + ": " + x.text }); }
+  });
+  return msgs;
+}
+function requestReply(m) {
+  const reqId = "r" + (++reqSeq);
+  pending[reqId] = m.id;
+  showTyping(m.id, true);
+  B.chat(reqId, m.id, JSON.stringify({ messages: buildContext(m) }));
+}
+window.__onChatResult = function (reqId, memberId, resultJson) {
+  const m = member(memberId); if (!m) return;
+  showTyping(memberId, false);
+  delete pending[reqId];
+  let r; try { r = JSON.parse(resultJson); } catch (e) { r = { ok: false, error: "respons tidak valid" }; }
+  if (r.ok && r.content) {
+    addMsg({ id: "m" + now() + Math.floor(Math.random()*9999), type: "msg", sender: memberId, text: r.content, ts: now() });
+    if (round) round.lastReplier = memberId;
+  } else {
+    sysNote("API " + m.name + " gagal: " + (r.error || "tidak diketahui"));
+  }
+  settle();
+};
+function settle() {
+  if (!round) return;
+  if (Object.keys(pending).length > 0) return;
+  // first round done -> optional AI-to-AI follow-ups (max 2)
+  if (state.followUp && round.followUps < 2 && round.lastReplier) {
+    const cand = state.members.find(x => x.type === "ai" && x.id !== round.lastReplier && isConnected(x));
+    if (cand) { round.followUps++; requestReply(cand); return; }
+  }
+  round = null;
+}
+function onLeoSend(text) {
+  addMsg({ id: "m" + now(), type: "msg", sender: "leo", text, ts: now() });
+  round = { followUps: 0, lastReplier: null };
+  const ais = state.members.filter(m => m.type === "ai");
+  ais.forEach(m => {
+    if (isConnected(m)) { requestReply(m); }
+    else {
+      const fp = m.id + "|" + m.baseUrl + "|" + m.model + "|" + (m.apiKeySet ? 1 : 0);
+      if (!noted.has(fp)) { noted.add(fp); sysNote(m.name + " belum terhubung — atur API-nya di daftar anggota (👥) supaya bisa ikut membalas."); }
+    }
+  });
+  settle();
+}
+
+/* ---------------- composer ---------------- */
+$("send").addEventListener("click", () => {
+  const t = $("input").value.trim(); if (!t) return;
+  $("input").value = ""; $("input").style.height = "auto";
+  onLeoSend(t);
+});
+$("input").addEventListener("input", e => { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 110) + "px"; });
+
+/* ---------------- header / menu ---------------- */
+$("btnMembers").addEventListener("click", () => { renderMembers(); $("membersPanel").classList.add("open"); });
+$("btnMenu").addEventListener("click", () => $("menu").classList.toggle("open"));
+document.addEventListener("click", e => { if (!$("menu").contains(e.target) && e.target !== $("btnMenu")) $("menu").classList.remove("open"); });
+$("followToggle").addEventListener("change", e => { state.followUp = e.target.checked; save(); });
+$("mRename").addEventListener("click", () => { $("menu").classList.remove("open"); openPrompt("Ganti nama grup", state.groupName, v => { if (v.trim()) { state.groupName = v.trim(); save(); renderHeader(); } }); });
+$("mClear").addEventListener("click", () => { $("menu").classList.remove("open"); if (confirm("Hapus semua pesan di grup ini?")) { state.messages = []; save(); renderMsgs(); } });
+
+/* ---------------- members ---------------- */
+function renderMembers() {
+  const list = $("memberList"); list.innerHTML = "";
+  state.members.forEach(m => {
+    const d = document.createElement("div"); d.className = "member";
+    const chip = m.type === "human" ? '<span class="chip on">Pemilik</span>'
+      : isConnected(m) ? '<span class="chip on">API · Terhubung</span>' : '<span class="chip">API · Belum terhubung</span>';
+    d.innerHTML = '<div class="avatar" style="background:' + m.color + '">' + esc(m.emoji) + '</div>' +
+      '<div><div class="mname">' + esc(m.name) + '</div><div class="mnote">' + esc(m.note || "") + "</div></div>" + chip;
+    if (m.type === "ai") d.addEventListener("click", () => openForm(m.id));
+    list.appendChild(d);
+  });
+}
+$("btnAddMember").addEventListener("click", () => openForm(null));
+
+function renderColorDots(selected) {
+  const c = $("fColors"); c.innerHTML = "";
+  COLORS.forEach(col => {
+    const d = document.createElement("div"); d.className = "cdot" + (col === selected ? " sel" : ""); d.style.background = col;
+    d.addEventListener("click", () => { formColor = col; renderColorDots(col); });
+    c.appendChild(d);
+  });
+}
+function openForm(id) {
+  editMemberId = id;
+  const m = id ? member(id) : { name: "", emoji: "🤖", color: COLORS[0], note: "", baseUrl: "", model: "", apiKeySet: false };
+  formColor = m.color || COLORS[0];
+  $("formTitle").textContent = id ? "Edit anggota" : "Tambah anggota AI";
+  $("fName").value = m.name; $("fEmoji").value = m.emoji; $("fNote").value = m.note || "";
+  $("fBase").value = m.baseUrl || ""; $("fModel").value = m.model || ""; $("fKey").value = "";
+  $("keyHint").textContent = m.apiKeySet
+    ? "API key sudah tersimpan (tidak ditampilkan). Kosongkan kolom untuk mempertahankan key lama, atau isi untuk mengganti."
+    : "Key tersimpan aman di penyimpanan privat aplikasi di HP ini — tidak pernah ditampilkan lagi dan hanya dikirim ke endpoint di atas.";
+  $("btnDeleteMember").style.display = id ? "block" : "none";
+  const tr = $("testResult"); tr.className = ""; tr.style.display = "none"; tr.textContent = "";
+  renderColorDots(formColor);
+  $("formPanel").classList.add("open");
+}
+function readFormInto(m) {
+  m.name = $("fName").value.trim() || m.name || "Anggota";
+  m.emoji = $("fEmoji").value.trim() || "🤖";
+  m.color = formColor;
+  m.note = $("fNote").value.trim();
+  m.baseUrl = $("fBase").value.trim();
+  m.model = $("fModel").value.trim();
+  const key = $("fKey").value;
+  if (key) { m._newKey = key; m.apiKeySet = true; }
+  return m;
+}
+function saveForm() {
+  let m;
+  if (editMemberId) { m = readFormInto(member(editMemberId)); }
+  else {
+    m = readFormInto({ id: "ai" + now(), type: "ai", name: "", emoji: "🤖", color: formColor, note: "", baseUrl: "", model: "", apiKeySet: false });
+    state.members.push(m); editMemberId = m.id;
+  }
+  save(); renderHeader(); renderMembers();
+  return m;
+}
+$("btnSave").addEventListener("click", () => { saveForm(); $("formPanel").classList.remove("open"); renderMembers(); });
+$("btnTest").addEventListener("click", () => {
+  const m = saveForm();
+  const tr = $("testResult"); tr.style.display = "block"; tr.className = ""; tr.textContent = "Menguji koneksi…";
+  setTimeout(() => {
+    const res = JSON.parse(B.testConnection(m.id));
+    tr.className = res.ok ? "ok" : "fail";
+    tr.textContent = (res.ok ? "✅ " : "❌ ") + res.detail;
+  }, 30);
+});
+$("btnDeleteMember").addEventListener("click", () => {
+  if (!editMemberId || !confirm("Hapus anggota ini dari grup?")) return;
+  state.members = state.members.filter(m => m.id !== editMemberId);
+  save(); $("formPanel").classList.remove("open"); renderHeader(); renderMembers();
+});
+
+/* ---------------- message actions ---------------- */
+$("sCancel").addEventListener("click", () => $("sheet").classList.remove("open"));
+$("sheet").addEventListener("click", e => { if (e.target === $("sheet")) $("sheet").classList.remove("open"); });
+$("sDelete").addEventListener("click", () => {
+  state.messages = state.messages.filter(m => m.id !== activeMsgId); save(); renderMsgs(); $("sheet").classList.remove("open");
+});
+$("sEdit").addEventListener("click", () => {
+  const m = state.messages.find(x => x.id === activeMsgId); $("sheet").classList.remove("open");
+  if (m) openPrompt("Edit pesan", m.text, v => { if (v.trim()) { m.text = v.trim(); m.edited = true; save(); renderMsgs(); } });
+});
+
+/* ---------------- generic prompt ---------------- */
+let promptCb = null;
+function openPrompt(title, value, cb) { $("promptTitle").textContent = title; $("promptInput").value = value; promptCb = cb; $("promptSheet").classList.add("open"); }
+$("promptOk").addEventListener("click", () => { const v = $("promptInput").value; $("promptSheet").classList.remove("open"); if (promptCb) promptCb(v); });
+$("promptCancel").addEventListener("click", () => $("promptSheet").classList.remove("open"));
+
+/* ---------------- panels / back ---------------- */
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => {
+  b.closest(".panel").classList.remove("open"); renderMembers(); renderHeader();
+}));
+window.__onBack = function () {
+  ["promptSheet", "sheet"].forEach(id => $(id).classList.remove("open"));
+  document.querySelectorAll(".panel.open").forEach(p => p.classList.remove("open"));
+  $("menu").classList.remove("open");
+  renderMembers(); renderHeader();
+};
+
+/* ---------------- init ---------------- */
+renderHeader();
+renderMsgs();
+if (state.messages.length === 0) {
+  sysNote("Selamat datang di " + state.groupName + ". Atur API anggota lewat tombol 👥 supaya mereka bisa membalas dari API-nya masing-masing.");
+}
+</script>
+</body>
+</html>
